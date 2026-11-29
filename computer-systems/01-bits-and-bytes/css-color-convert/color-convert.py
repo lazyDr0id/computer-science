@@ -3,49 +3,38 @@ import re
 
 class ColorConvertor:
     def __init__(self):
-        pass
+        self.mapHexCharToDec = dict(zip('0123456789abcdef',range(16)))
+
+    def _convertHexStringToDec(self, hexString):
+        return (self.mapHexCharToDec[hexString[0]] << 4) + self.mapHexCharToDec[hexString[1]]
 
     def convertHexToRgb(self, match: re.Match):
-        mstr : str = match.group(0)[1:]
+        # normalize to lowercase
+        mstr : str = match.group(1).lower()
 
-        n = len(mstr)
-        step = 2
-        if n < 6:
-            step = 1
+        # normalize to 6 or 8 digit
+        if len(mstr) in {3,4}:
+            mstr = "".join([x+x for x in mstr])
 
-        result = "rgb"
-        if n%4 == 0:
-            result+="a"
-        result+="("
+        # convert each two digit to dec    
+        dec = [self._convertHexStringToDec(mstr[i:i+2]) for i in (0,2,4)]
 
-        c = 0
-        for i in range(0, n, step):
-            c+=1
-            hexs = mstr[i:i+step]
-            if step == 1:
-                hexs += hexs
+        # if 8 digit convert last two digit to fraction between 0 to 1
+        if len(mstr) == 8:
+            label = 'rgba'
+            dec.append(self._convertHexStringToDec(mstr[6:]) / 255)
+        else:
+            label = 'rgb'
 
-            deci = int(hexs, 16)
-            sdec = f'{str(deci)},'
-            if c==4:
-                deci/=255
-                sdec = f'{deci:.1f},'
-
-            result+=sdec
-
-        result = result[:-1]
-        result += ")"
-
-        print(result)
-
-        return result
+        # form string
+        return f'{label}({" ".join(str(d) for d in dec)})'
 
 if __name__ == '__main__':
     msg = sys.stdin.read()
 
     colorConverter = ColorConvertor()
 
-    pattern = r'#(?:[0-9a-fA-F]{3,4}){1,2}\b'
+    pattern = r'\#([0-9a-fA-F]+)'
 
     msg = re.sub(pattern, colorConverter.convertHexToRgb , msg)
 
